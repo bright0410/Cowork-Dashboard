@@ -1,0 +1,2969 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>遠端同步檢視白板 v2｜多方工班即時圖面協作＋視訊討論</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --bg-panel: #1e293b;
+      --bg-card: #334155;
+      --border-color: #475569;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --blue: #3b82f6;
+      --green: #10b981;
+      --red: #ef4444;
+      --header-h: 50px;
+      --toolbar-h: 58px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 頂部狀態與控制列 */
+    header {
+      height: var(--header-h);
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      gap: 6px;
+      z-index: 30;
+      flex-shrink: 0;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.3px;
+      color: var(--accent);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ver-tag {
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fde68a;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      font-weight: 800;
+    }
+
+    .room-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg-dark);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .room-pill:hover {
+      border-color: var(--accent);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #64748b;
+      flex-shrink: 0;
+    }
+
+    .status-dot.online {
+      background-color: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    .status-dot.connecting {
+      background-color: var(--accent);
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .header-actions::-webkit-scrollbar { display: none; }
+
+    .btn {
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn:hover {
+      background-color: #475569;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-blue {
+      background-color: var(--blue);
+      border-color: var(--blue);
+      color: #fff;
+    }
+    .btn-blue:hover {
+      background-color: #2563eb;
+    }
+
+    .btn-green {
+      background-color: var(--green);
+      border-color: var(--green);
+      color: #064e3b;
+      font-weight: 700;
+    }
+
+    .btn-danger {
+      background-color: rgba(239, 68, 68, 0.2);
+      border-color: var(--red);
+      color: #fca5a5;
+    }
+
+    .btn-active {
+      background-color: var(--accent) !important;
+      color: #0f172a !important;
+      border-color: #fde68a !important;
+    }
+
+    .btn-call-active {
+      background-color: var(--green) !important;
+      color: #052e16 !important;
+      border-color: #6ee7b7 !important;
+    }
+
+    /* 主畫布區域 */
+    #workspace {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      background-color: #090d16;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 24px 24px;
+      touch-action: none;
+    }
+
+    canvas#mainCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 視訊討論浮動列 */
+    .video-dock {
+      position: absolute;
+      top: 50px;
+      left: 8px;
+      z-index: 25;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 7px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+      max-width: min(340px, calc(100vw - 165px));
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .video-dock.active {
+      display: flex;
+    }
+
+    .video-dock-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .video-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .video-dock.minimized .video-grid,
+    .video-dock.minimized .video-controls-bar {
+      display: none;
+    }
+
+    .video-tile {
+      position: relative;
+      width: 104px;
+      height: 78px;
+      background: #020617;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .video-tile.speaking {
+      border-color: var(--green);
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.45);
+    }
+
+    .video-tile video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .video-tile.local video {
+      transform: scaleX(-1);
+    }
+
+    .video-label {
+      position: absolute;
+      bottom: 3px;
+      left: 4px;
+      right: 4px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #f8fafc;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .video-controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .v-btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .v-btn:hover { background: #475569; }
+    .v-btn.muted {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: var(--red);
+      color: #fca5a5;
+    }
+
+    /* 懸浮視角控制列 (右上角) */
+    .viewport-hud {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(30, 41, 59, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      z-index: 20;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .hud-btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      min-width: 30px;
+      height: 28px;
+      padding: 0 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+    .hud-btn:hover { background: #475569; }
+    .hud-btn:active { transform: scale(0.95); }
+
+    .hud-badge {
+      font-family: monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 42px;
+      text-align: center;
+    }
+
+    .angle-slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 1px 3px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .angle-slider-wrap input[type="range"] {
+      width: 82px;
+      accent-color: var(--accent);
+    }
+
+    /* 同步狀態提示條 (左上角) */
+    .sync-hud {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .sync-card {
+      pointer-events: auto;
+      background: rgba(30, 41, 59, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-color);
+      border-radius: 9px;
+      padding: 5px 8px;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      flex-wrap: wrap;
+    }
+
+    .peer-avatars {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      max-width: 220px;
+    }
+
+    .peer-tag {
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    /* 空白畫面引導框 */
+    #emptyOverlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 15;
+      background: rgba(9, 13, 22, 0.65);
+    }
+
+    .drop-box {
+      max-width: 440px;
+      width: 100%;
+      background: var(--bg-panel);
+      border: 2px dashed var(--accent);
+      border-radius: 16px;
+      padding: 24px 18px;
+      text-align: center;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+    }
+
+    .drop-box h2 {
+      font-size: 18px;
+      margin-bottom: 8px;
+      color: var(--accent);
+    }
+
+    .drop-box p {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.55;
+      margin-bottom: 16px;
+    }
+
+    .drop-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* 屬性設定浮動條 (畫筆粗細/顏色) */
+    .style-bar {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(30, 41, 59, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      padding: 4px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+      max-width: 95vw;
+      overflow-x: auto;
+    }
+
+    .color-swatches {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .swatch {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.12s;
+    }
+
+    .swatch.active {
+      border-color: #fff;
+      transform: scale(1.18);
+      box-shadow: 0 0 8px rgba(255,255,255,0.6);
+    }
+
+    .size-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      border-left: 1px solid var(--border-color);
+      padding-left: 8px;
+    }
+
+    .size-btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .size-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    /* 底部標註工具列 */
+    footer.toolbar {
+      height: var(--toolbar-h);
+      background-color: var(--bg-panel);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      padding: 0 6px;
+      gap: 4px;
+      overflow-x: auto;
+      z-index: 30;
+      flex-shrink: 0;
+    }
+
+    .tool-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      height: 46px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      gap: 2px;
+      flex-shrink: 0;
+      transition: all 0.12s;
+    }
+
+    .tool-btn:hover {
+      background: rgba(255,255,255,0.06);
+      color: var(--text-main);
+    }
+
+    .tool-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: #fde68a;
+      font-weight: 800;
+    }
+
+    .tool-icon {
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .divider-v {
+      width: 1px;
+      height: 30px;
+      background: var(--border-color);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    /* 彈出視窗 Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 450px;
+      padding: 16px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.65);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .modal-header h3 {
+      font-size: 15px;
+      color: var(--accent);
+    }
+
+    .form-group {
+      margin-bottom: 11px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .form-control {
+      width: 100%;
+      background: var(--bg-dark);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: var(--text-main);
+      font-size: 14px;
+      user-select: text;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .quick-phrases {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .phrase-chip {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .phrase-chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    /* Toast 提示訊息 */
+    #toastContainer {
+      position: fixed;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+      animation: fadeInDown 0.2s ease;
+    }
+
+    @keyframes fadeInDown {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 640px) {
+      .brand-title span.hide-sm { display: none; }
+      .btn span.hide-sm { display: none; }
+      .viewport-hud { top: 6px; right: 6px; padding: 4px; }
+      .sync-hud { top: 6px; left: 6px; }
+      .video-dock { top: 46px; left: 6px; }
+      .video-tile { width: 88px; height: 66px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部功能列 -->
+  <header>
+    <div class="brand-group">
+      <div class="brand-title">
+        <span>📐</span>
+        <span class="hide-sm">同步白板</span>
+        <span class="ver-tag">v2</span>
+      </div>
+      <div class="room-pill" id="btnOpenRoomModal" title="建立房號、複製工班邀請連結或切換連線">
+        <span class="status-dot" id="connDot"></span>
+        <span id="roomDisplay">單機</span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn btn-blue" id="btnQuickInvite" title="一鍵複製工班加入連結">
+        <span>🔗</span><span>邀請</span>
+      </button>
+      <button class="btn" id="btnToggleVideo" title="開啟或關閉工班即時視訊語音討論">
+        <span>📹</span><span id="videoBtnLabel">視訊</span>
+      </button>
+      <button class="btn" id="btnUploadImg" title="上傳施工圖面或現場照片">
+        <span>🖼️</span><span>圖檔</span>
+      </button>
+      <button class="btn" id="btnToggleFollow" title="切換是否跟隨主控端視角旋轉與縮放">
+        <span>👁️</span><span id="followLabel">跟隨:開</span>
+      </button>
+      <button class="btn" id="btnSyncAll" title="強制將目前畫面與標註廣播給房內所有工班">
+        <span>📡</span><span>同步</span>
+      </button>
+      <button class="btn" id="btnProjectIO" title="儲存或載入可繼續編輯的 JSON 專案檔">
+        <span>💾</span><span>專案</span>
+      </button>
+      <button class="btn btn-primary" id="btnOpenExport" title="將目前旋轉與標註結果合成為 JPG 圖檔下載">
+        <span>📥</span><span>JPG</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主畫布工作區 -->
+  <main id="workspace">
+    <canvas id="mainCanvas"></canvas>
+
+    <!-- 左上角：在線工班列表 -->
+    <div class="sync-hud" id="syncHud" style="display:none;">
+      <div class="sync-card">
+        <span style="color:var(--text-muted);font-weight:700;">線上:</span>
+        <div class="peer-avatars" id="peerList"></div>
+        <button class="hud-btn" id="btnCopyInviteHud" style="height:22px;font-size:11px;background:var(--blue);border-color:var(--blue);" title="複製加入連結">邀請</button>
+      </div>
+    </div>
+
+    <!-- 視訊討論浮動視窗 -->
+    <div class="video-dock" id="videoDock">
+      <div class="video-dock-header">
+        <span>📹 視訊 (<span id="videoCountLabel">0</span>)</span>
+        <div style="display:flex;gap:4px;">
+          <button class="v-btn" id="btnMinimizeVideo" title="縮小/展開視訊窗">一</button>
+          <button class="v-btn muted" id="btnLeaveVideo" title="掛斷並關閉鏡頭麥克風">掛斷</button>
+        </div>
+      </div>
+      <div class="video-grid" id="videoGrid"></div>
+      <div class="video-controls-bar">
+        <button class="v-btn" id="btnToggleMic" title="開關麥克風">🎤 開</button>
+        <button class="v-btn" id="btnToggleCam" title="開關鏡頭">📷 開</button>
+        <button class="v-btn" id="btnSwitchCam" title="切換前後鏡頭（手機適用）">🔄 鏡頭</button>
+      </div>
+    </div>
+
+    <!-- 右上角：視角縮放與旋轉控制 -->
+    <div class="viewport-hud">
+      <div class="hud-row">
+        <button class="hud-btn" id="btnZoomOut" title="縮小">➖</button>
+        <span class="hud-badge" id="zoomLabel">100%</span>
+        <button class="hud-btn" id="btnZoomIn" title="放大">➕</button>
+        <button class="hud-btn" id="btnFitScreen" title="符合螢幕">⛶ 適應</button>
+      </div>
+      <div class="hud-row">
+        <button class="hud-btn" id="btnRotLeft" title="逆時針旋轉 90°">↺ 90°</button>
+        <span class="hud-badge" id="rotLabel">0°</span>
+        <button class="hud-btn" id="btnRotRight" title="順時針旋轉 90°">↻ 90°</button>
+        <button class="hud-btn" id="btnRotReset" title="角度歸零">歸零</button>
+      </div>
+      <div class="hud-row">
+        <button class="hud-btn" id="btnFlipH" title="水平鏡像翻轉" style="flex:1;">⇄ 水平</button>
+        <button class="hud-btn" id="btnFlipV" title="垂直上下翻轉" style="flex:1;">⇅ 垂直</button>
+      </div>
+      <div class="angle-slider-wrap">
+        <span>微調</span>
+        <input type="range" id="rotSlider" min="-180" max="180" value="0" step="1" />
+      </div>
+    </div>
+
+    <!-- 尚未載入圖片時的引導畫面 -->
+    <div id="emptyOverlay">
+      <div class="drop-box">
+        <h2>遠端多方工班同步檢視白板 v2</h2>
+        <p>
+          工地主任只要<strong>建立房號並傳送連結</strong>，工班點選網址即可加入同一白板，<br/>
+          同步<strong>旋轉、放大縮小、即時畫線標註</strong>，並可直接開啟<strong>工班視訊討論</strong>！
+        </p>
+        <div class="drop-actions">
+          <button class="btn btn-primary" id="btnEmptyUpload" style="padding:9px 14px;font-size:13px;">
+            📂 載入圖檔
+          </button>
+          <button class="btn btn-blue" id="btnEmptyBlank" style="padding:9px 14px;font-size:13px;">
+            📝 空白白板
+          </button>
+          <button class="btn btn-green" id="btnEmptyRoom" style="padding:9px 14px;font-size:13px;">
+            🔗 建立房號
+          </button>
+        </div>
+        <p style="margin-top:12px;font-size:11px;color:#64748b;">
+          提示：可直接拖曳圖片至此視窗，或按 Ctrl+V 貼上螢幕截圖
+        </p>
+      </div>
+    </div>
+
+    <!-- 畫筆顏色與粗細浮動選單 -->
+    <div class="style-bar" id="styleBar">
+      <div class="color-swatches" id="colorSwatches"></div>
+      <div class="size-group">
+        <button class="size-btn" data-size="2">細</button>
+        <button class="size-btn active" data-size="4">中</button>
+        <button class="size-btn" data-size="8">粗</button>
+        <button class="size-btn" data-size="14">特粗</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 底部標註工具箱 -->
+  <footer class="toolbar">
+    <button class="tool-btn active" data-tool="pan" title="抓手平移畫面 (單指/滑鼠拖曳)">
+      <span class="tool-icon">✋</span><span>平移</span>
+    </button>
+    <button class="tool-btn" data-tool="laser" title="遠端同步雷射筆，指給其他工班看位置">
+      <span class="tool-icon">🔴</span><span>雷射</span>
+    </button>
+    <div class="divider-v"></div>
+    <button class="tool-btn" data-tool="pen" title="自由畫筆">
+      <span class="tool-icon">✏️</span><span>畫筆</span>
+    </button>
+    <button class="tool-btn" data-tool="highlighter" title="半透明螢光標記筆">
+      <span class="tool-icon">🖍️</span><span>螢光</span>
+    </button>
+    <button class="tool-btn" data-tool="arrow" title="單向指示箭頭">
+      <span class="tool-icon">↗️</span><span>箭頭</span>
+    </button>
+    <button class="tool-btn" data-tool="line" title="直線">
+      <span class="tool-icon">📏</span><span>直線</span>
+    </button>
+    <button class="tool-btn" data-tool="rect" title="矩形框選">
+      <span class="tool-icon">⬜</span><span>方框</span>
+    </button>
+    <button class="tool-btn" data-tool="circle" title="圓形/橢圓框選">
+      <span class="tool-icon">⭕</span><span>圓框</span>
+    </button>
+    <button class="tool-btn" data-tool="cloud" title="工程變更雲朵框 (Revision Cloud)">
+      <span class="tool-icon">☁️</span><span>雲朵</span>
+    </button>
+    <button class="tool-btn" data-tool="callout" title="點擊放置自動遞增序號氣泡 ① ② ③">
+      <span class="tool-icon">🔢</span><span>序號</span>
+    </button>
+    <button class="tool-btn" data-tool="dimension" title="拉出工程尺寸標示線">
+      <span class="tool-icon">📐</span><span>尺寸</span>
+    </button>
+    <button class="tool-btn" data-tool="text" title="點擊放置高對比文字標籤">
+      <span class="tool-icon">🔤</span><span>文字</span>
+    </button>
+    <button class="tool-btn" data-tool="eraser" title="點擊或滑過刪除單筆標註">
+      <span class="tool-icon">🧹</span><span>橡皮</span>
+    </button>
+    <div class="divider-v"></div>
+    <button class="tool-btn" id="btnUndo" title="復原上一步標註">
+      <span class="tool-icon">↩️</span><span>復原</span>
+    </button>
+    <button class="tool-btn" id="btnRedo" title="重做標註">
+      <span class="tool-icon">↪️</span><span>重做</span>
+    </button>
+    <button class="tool-btn" id="btnClearAll" title="清除畫布上所有標註">
+      <span class="tool-icon">🗑️</span><span>全清</span>
+    </button>
+  </footer>
+
+  <!-- 隱藏檔案輸入框 -->
+  <input type="file" id="fileInputImg" accept="image/*" style="display:none;" />
+  <input type="file" id="fileInputProj" accept=".json,application/json" style="display:none;" />
+
+  <!-- Toast 通知區 -->
+  <div id="toastContainer"></div>
+
+  <!-- 1. 遠端同步房號與工班邀請連結 Modal -->
+  <div class="modal-backdrop" id="roomModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>🔗 工班房號建立與邀請連結</h3>
+        <button class="btn" onclick="closeModal('roomModal')">✕</button>
+      </div>
+      <div class="form-group">
+        <label>您的名稱（工地主任或工班名稱）</label>
+        <input type="text" class="form-control" id="inputUserName" placeholder="例如：工地主任 / 機電組 / 管線班阿明" />
+      </div>
+      <div class="form-group">
+        <label>同步白板房號（工班點選連結或輸入同房號即加入）</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" class="form-control" id="inputRoomId" placeholder="例如：ME05-01" style="text-transform:uppercase;font-weight:700;" />
+          <button class="btn" id="btnGenRoomId" title="隨機產生新房號">🎲 隨機</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>工班快速加入網址（可複製傳到 LINE 群組）</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" class="form-control" id="inputInvitePreview" readonly style="font-size:12px;color:#93c5fd;" />
+          <button class="btn btn-blue" id="btnCopyInviteModal">📋 複製</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>同步角色模式</label>
+        <select class="form-control" id="selectSyncRole">
+          <option value="host">主控廣播端（我的旋轉/縮放/標註即時同步給工班）</option>
+          <option value="peer">協同參與端（跟隨視角同步，也可隨時標註與雷射指點）</option>
+        </select>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);line-height:1.55;background:var(--bg-dark);padding:10px;border-radius:8px;">
+        💡 <strong>操作方式：</strong>工地主任按下「連線並複製連結」後，把網址貼給工班；工班點開網址即可自動連進同一房間，並可點上方「📹 視訊」邊看圖邊講話。
+      </p>
+      <div class="modal-footer">
+        <button class="btn btn-danger" id="btnDisconnectRoom">中斷連線</button>
+        <button class="btn btn-primary" id="btnConnectRoom">連線並複製連結</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 文字標籤與尺寸輸入 Modal -->
+  <div class="modal-backdrop" id="textModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="textModalTitle">🔤 新增高對比工程標註文字</h3>
+        <button class="btn" onclick="closeModal('textModal')">✕</button>
+      </div>
+      <div class="form-group">
+        <label>標註內容</label>
+        <input type="text" class="form-control" id="inputAnnotationText" placeholder="請輸入文字或尺寸（例如：2&quot; RSG 管路改道 / 1250 mm）" />
+      </div>
+      <div class="form-group">
+        <label>現場常用快速片語（點擊帶入）</label>
+        <div class="quick-phrases" id="quickPhrases">
+          <span class="phrase-chip">✅ 現場確認OK</span>
+          <span class="phrase-chip">⚠️ 管線干涉需改道</span>
+          <span class="phrase-chip">⚡ 接地線連接點</span>
+          <span class="phrase-chip">🔧 預留穿牆套管</span>
+          <span class="phrase-chip">📏 標高 EL+</span>
+          <span class="phrase-chip">🚧 待業主/監造確認</span>
+          <span class="phrase-chip">🔌 控制盤進線孔</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('textModal')">取消</button>
+        <button class="btn btn-primary" id="btnConfirmText">確定放置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 匯出 JPG 設定 Modal -->
+  <div class="modal-backdrop" id="exportModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>📥 合成並儲存為 JPG 圖檔</h3>
+        <button class="btn" onclick="closeModal('exportModal')">✕</button>
+      </div>
+      <div class="form-group">
+        <label>檔案名稱</label>
+        <input type="text" class="form-control" id="inputExportFilename" value="現場圖面標註" />
+      </div>
+      <div class="form-group">
+        <label>輸出範圍模式</label>
+        <select class="form-control" id="selectExportScope">
+          <option value="full_rotated">完整底圖（套用目前旋轉與翻轉角度 + 全部標註）</option>
+          <option value="viewport">目前螢幕所見範圍（含目前放大裁切視角 + 標註）</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>現場施工浮水印資訊（自動壓印於圖面右下角）</label>
+        <input type="text" class="form-control" id="inputWatermark" placeholder="可輸入工程名稱、區域或會勘人員（留空則僅壓印時間）" />
+      </div>
+      <div class="form-group" style="display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" id="chkIncludeWatermark" checked style="width:16px;height:16px;accent-color:var(--accent);" />
+        <label for="chkIncludeWatermark" style="margin:0;color:var(--text-main);cursor:pointer;">在 JPG 底部壓印時間戳記與工班備註欄</label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('exportModal')">取消</button>
+        <button class="btn btn-green" id="btnDoExportJpg">下載 JPG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 專案檔存取 Modal -->
+  <div class="modal-backdrop" id="projectModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>💾 專案檔存取（保留可編輯圖層）</h3>
+        <button class="btn" onclick="closeModal('projectModal')">✕</button>
+      </div>
+      <p style="font-size:13px;color:var(--text-muted);line-height:1.5;margin-bottom:14px;">
+        儲存為 <code>.json</code> 專案檔可完整保留底圖、旋轉角度與所有獨立標註物件，方便日後重新開啟繼續修改或傳給其他工班。
+      </p>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button class="btn btn-primary" id="btnSaveProjectJson" style="padding:11px;">📤 匯出專案 (.json)</button>
+        <button class="btn btn-blue" id="btnLoadProjectJson" style="padding:11px;">📂 載入專案 (.json)</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <script>
+    const COLORS = [
+      '#ef4444', // 工程紅
+      '#f59e0b', // 警示黃/橘
+      '#10b981', // 確認綠
+      '#3b82f6', // 標示藍
+      '#ec4899', // 洋紅
+      '#ffffff', // 純白
+      '#0f172a'  // 深黑
+    ];
+
+    const MQTT_BROKERS = [
+      'wss://broker.emqx.io:8084/mqtt',
+      'wss://broker.hivemq.com:8884/mqtt'
+    ];
+
+    const RTC_CONFIG = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    };
+
+    const state = {
+      bgImage: null,
+      bgDataUrl: null,
+      imgWidth: 1600,
+      imgHeight: 1200,
+      hasContent: false,
+
+      view: {
+        panX: 0,
+        panY: 0,
+        scale: 1,
+        rotation: 0,
+        flipH: false,
+        flipV: false
+      },
+
+      annotations: [],
+      redoStack: [],
+      calloutCounter: 1,
+
+      tool: 'pan',
+      color: '#ef4444',
+      lineWidth: 4,
+
+      isDrawing: false,
+      currentDraft: null,
+      pendingTextPos: null,
+      pendingDimObj: null,
+
+      pointers: new Map(),
+      lastPanMid: null,
+      lastPinchDist: null,
+
+      sync: {
+        connected: false,
+        roomId: '',
+        clientId: 'usr_' + Math.random().toString(36).substring(2, 8),
+        userName: localStorage.getItem('wb_username') || ('工班-' + Math.floor(100 + Math.random() * 900)),
+        role: 'host',
+        followView: true,
+        mqttClient: null,
+        brokerIndex: 0,
+        bc: null,
+        peers: new Map(),
+        lastViewBroadcast: 0,
+        lastLaserBroadcast: 0,
+        lastLiveDraftBroadcast: 0,
+        heartbeatTimer: null
+      },
+
+      video: {
+        active: false,
+        localStream: null,
+        micEnabled: true,
+        camEnabled: true,
+        facingMode: 'user',
+        peerConnections: new Map()
+      }
+    };
+
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+    const workspace = document.getElementById('workspace');
+
+    function init() {
+      setupColorSwatches();
+      bindEvents();
+      resizeCanvas();
+      checkUrlRoomParam();
+      requestAnimationFrame(renderLoop);
+    }
+
+    function setupColorSwatches() {
+      const container = document.getElementById('colorSwatches');
+      COLORS.forEach((c, idx) => {
+        const el = document.createElement('div');
+        el.className = 'swatch' + (idx === 0 ? ' active' : '');
+        el.style.backgroundColor = c;
+        if (c === '#ffffff') el.style.border = '1px solid #94a3b8';
+        el.addEventListener('click', () => {
+          document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+          el.classList.add('active');
+          state.color = c;
+        });
+        container.appendChild(el);
+      });
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.3s';
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add('show');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('show');
+    }
+
+    function buildInviteUrl(roomId) {
+      const url = new URL(window.location.href);
+      if (roomId) {
+        url.searchParams.set('room', roomId);
+      } else {
+        url.searchParams.delete('room');
+      }
+      return url.toString();
+    }
+
+    function copyInviteLink(roomIdOverride = null) {
+      const targetRoom = (roomIdOverride || state.sync.roomId || document.getElementById('inputRoomId')?.value || '').trim().toUpperCase();
+      if (!targetRoom) {
+        showToast('請先設定或輸入房號');
+        return;
+      }
+      const inviteUrl = buildInviteUrl(targetRoom);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(inviteUrl).then(() => {
+          showToast(`已複製加入連結（房號：${targetRoom}），可直接貼入 LINE！`);
+        }).catch(() => {
+          fallbackCopyText(inviteUrl, targetRoom);
+        });
+      } else {
+        fallbackCopyText(inviteUrl, targetRoom);
+      }
+    }
+
+    function fallbackCopyText(text, room) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`已複製加入連結（房號：${room}）`);
+      } catch (e) {
+        showToast(`房號：${room}（請手動複製網址列）`);
+      }
+      ta.remove();
+    }
+
+    function resizeCanvas() {
+      const rect = workspace.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (state.hasContent && state.view.panX === 0 && state.view.panY === 0) {
+        fitToScreen(false);
+      }
+    }
+
+    function screenToWorld(sx, sy) {
+      const rect = workspace.getBoundingClientRect();
+      const cx = rect.width / 2 + state.view.panX;
+      const cy = rect.height / 2 + state.view.panY;
+
+      let dx = sx - cx;
+      let dy = sy - cy;
+
+      const rad = (-state.view.rotation * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      let rx = dx * cos - dy * sin;
+      let ry = dx * sin + dy * cos;
+
+      const scaleX = state.view.scale * (state.view.flipH ? -1 : 1);
+      const scaleY = state.view.scale * (state.view.flipV ? -1 : 1);
+      rx /= scaleX;
+      ry /= scaleY;
+
+      return {
+        x: rx + state.imgWidth / 2,
+        y: ry + state.imgHeight / 2
+      };
+    }
+
+    function worldToScreen(wx, wy) {
+      const rect = workspace.getBoundingClientRect();
+      const cx = rect.width / 2 + state.view.panX;
+      const cy = rect.height / 2 + state.view.panY;
+
+      let rx = (wx - state.imgWidth / 2) * state.view.scale * (state.view.flipH ? -1 : 1);
+      let ry = (wy - state.imgHeight / 2) * state.view.scale * (state.view.flipV ? -1 : 1);
+
+      const rad = (state.view.rotation * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const dx = rx * cos - ry * sin;
+      const dy = rx * sin + ry * cos;
+
+      return {
+        x: cx + dx,
+        y: cy + dy
+      };
+    }
+
+    function fitToScreen(broadcast = true) {
+      const rect = workspace.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const rad = (state.view.rotation * Math.PI) / 180;
+      const absCos = Math.abs(Math.cos(rad));
+      const absSin = Math.abs(Math.sin(rad));
+
+      const rotW = state.imgWidth * absCos + state.imgHeight * absSin;
+      const rotH = state.imgWidth * absSin + state.imgHeight * absCos;
+
+      const padding = 36;
+      const scaleX = (rect.width - padding) / rotW;
+      const scaleY = (rect.height - padding) / rotH;
+      state.view.scale = Math.max(0.05, Math.min(scaleX, scaleY, 5));
+      state.view.panX = 0;
+      state.view.panY = 0;
+
+      updateViewportHUD();
+      if (broadcast) broadcastViewChange(true);
+    }
+
+    function updateViewportHUD() {
+      document.getElementById('zoomLabel').textContent = Math.round(state.view.scale * 100) + '%';
+      const normRot = Math.round(((state.view.rotation % 360) + 360) % 360);
+      document.getElementById('rotLabel').textContent = normRot + '°';
+      const sliderVal = state.view.rotation > 180 ? state.view.rotation - 360 : state.view.rotation;
+      document.getElementById('rotSlider').value = Math.max(-180, Math.min(180, Math.round(sliderVal)));
+    }
+
+    function loadImageFromFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('請選擇有效的圖片檔案');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const tempImg = new Image();
+        tempImg.onload = () => {
+          const maxDim = 2000;
+          let w = tempImg.width;
+          let h = tempImg.height;
+          if (w > maxDim || h > maxDim) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+          const off = document.createElement('canvas');
+          off.width = w;
+          off.height = h;
+          const octx = off.getContext('2d');
+          octx.fillStyle = '#ffffff';
+          octx.fillRect(0, 0, w, h);
+          octx.drawImage(tempImg, 0, 0, w, h);
+          const optimizedDataUrl = off.toDataURL('image/jpeg', 0.84);
+
+          applyImageSource(optimizedDataUrl, w, h, true);
+          showToast(`已載入圖面 (${w}×${h}) 並同步至房間`);
+        };
+        tempImg.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function applyImageSource(dataUrl, w, h, shouldBroadcast = false) {
+      const img = new Image();
+      img.onload = () => {
+        state.bgImage = img;
+        state.bgDataUrl = dataUrl;
+        state.imgWidth = img.width || w;
+        state.imgHeight = img.height || h;
+        state.hasContent = true;
+        state.annotations = [];
+        state.redoStack = [];
+        state.calloutCounter = 1;
+        state.view.rotation = 0;
+        state.view.flipH = false;
+        state.view.flipV = false;
+
+        document.getElementById('emptyOverlay').style.display = 'none';
+        fitToScreen(false);
+
+        if (shouldBroadcast) {
+          broadcastFullState();
+        }
+      };
+      img.src = dataUrl;
+    }
+
+    function createBlankBoard(shouldBroadcast = true) {
+      const w = 1600;
+      const h = 1100;
+      const off = document.createElement('canvas');
+      off.width = w;
+      off.height = h;
+      const octx = off.getContext('2d');
+      octx.fillStyle = '#ffffff';
+      octx.fillRect(0, 0, w, h);
+
+      octx.strokeStyle = '#e2e8f0';
+      octx.lineWidth = 1;
+      const step = 40;
+      for (let x = 0; x <= w; x += step) {
+        octx.beginPath(); octx.moveTo(x, 0); octx.lineTo(x, h); octx.stroke();
+      }
+      for (let y = 0; y <= h; y += step) {
+        octx.beginPath(); octx.moveTo(0, y); octx.lineTo(w, y); octx.stroke();
+      }
+      octx.strokeStyle = '#94a3b8';
+      octx.lineWidth = 4;
+      octx.strokeRect(12, 12, w - 24, h - 24);
+
+      const dataUrl = off.toDataURL('image/jpeg', 0.88);
+      applyImageSource(dataUrl, w, h, shouldBroadcast);
+      showToast('已開啟空白工程白板');
+    }
+
+    function drawAnnotationsOnContext(targetCtx, list) {
+      list.forEach(item => {
+        targetCtx.save();
+        targetCtx.strokeStyle = item.color;
+        targetCtx.fillStyle = item.color;
+        targetCtx.lineWidth = item.lineWidth;
+        targetCtx.lineCap = 'round';
+        targetCtx.lineJoin = 'round';
+
+        if (item.type === 'pen' || item.type === 'highlighter') {
+          if (item.type === 'highlighter') {
+            targetCtx.globalAlpha = 0.38;
+            targetCtx.lineWidth = item.lineWidth * 3.2;
+          }
+          if (item.points && item.points.length > 0) {
+            targetCtx.beginPath();
+            targetCtx.moveTo(item.points[0].x, item.points[0].y);
+            for (let i = 1; i < item.points.length; i++) {
+              targetCtx.lineTo(item.points[i].x, item.points[i].y);
+            }
+            targetCtx.stroke();
+          }
+        } else if (item.type === 'line') {
+          targetCtx.beginPath();
+          targetCtx.moveTo(item.x1, item.y1);
+          targetCtx.lineTo(item.x2, item.y2);
+          targetCtx.stroke();
+        } else if (item.type === 'arrow') {
+          drawArrow(targetCtx, item.x1, item.y1, item.x2, item.y2, item.lineWidth);
+        } else if (item.type === 'rect') {
+          const x = Math.min(item.x1, item.x2);
+          const y = Math.min(item.y1, item.y2);
+          const w = Math.abs(item.x2 - item.x1);
+          const h = Math.abs(item.y2 - item.y1);
+          targetCtx.strokeRect(x, y, w, h);
+        } else if (item.type === 'circle') {
+          const cx = (item.x1 + item.x2) / 2;
+          const cy = (item.y1 + item.y2) / 2;
+          const rx = Math.abs(item.x2 - item.x1) / 2;
+          const ry = Math.abs(item.y2 - item.y1) / 2;
+          targetCtx.beginPath();
+          targetCtx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+          targetCtx.stroke();
+        } else if (item.type === 'cloud') {
+          drawRevisionCloud(targetCtx, item.x1, item.y1, item.x2, item.y2, item.lineWidth);
+        } else if (item.type === 'callout') {
+          drawCalloutBadge(targetCtx, item.x, item.y, item.num, item.color, item.lineWidth);
+        } else if (item.type === 'dimension') {
+          drawDimensionLine(targetCtx, item.x1, item.y1, item.x2, item.y2, item.text || '', item.color, item.lineWidth);
+        } else if (item.type === 'text') {
+          drawTextTag(targetCtx, item.x, item.y, item.text, item.color, item.lineWidth);
+        }
+
+        targetCtx.restore();
+      });
+    }
+
+    function drawArrow(c, x1, y1, x2, y2, lw) {
+      const headLen = Math.max(14, lw * 4.2);
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      c.beginPath();
+      c.moveTo(x1, y1);
+      c.lineTo(x2, y2);
+      c.stroke();
+
+      c.beginPath();
+      c.moveTo(x2, y2);
+      c.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+      c.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+      c.closePath();
+      c.fill();
+    }
+
+    function drawRevisionCloud(c, x1, y1, x2, y2, lw) {
+      const left = Math.min(x1, x2);
+      const right = Math.max(x1, x2);
+      const top = Math.min(y1, y2);
+      const bottom = Math.max(y1, y2);
+      const w = right - left;
+      const h = bottom - top;
+      if (w < 10 || h < 10) return;
+
+      const arcStep = Math.max(18, lw * 5);
+      c.beginPath();
+
+      const cols = Math.max(1, Math.round(w / arcStep));
+      const dx = w / cols;
+      for (let i = 0; i < cols; i++) {
+        const cx = left + (i + 0.5) * dx;
+        c.arc(cx, top, dx / 2, Math.PI, 0, false);
+      }
+      const rows = Math.max(1, Math.round(h / arcStep));
+      const dy = h / rows;
+      for (let i = 0; i < rows; i++) {
+        const cy = top + (i + 0.5) * dy;
+        c.arc(right, cy, dy / 2, -Math.PI / 2, Math.PI / 2, false);
+      }
+      for (let i = cols - 1; i >= 0; i--) {
+        const cx = left + (i + 0.5) * dx;
+        c.arc(cx, bottom, dx / 2, 0, Math.PI, false);
+      }
+      for (let i = rows - 1; i >= 0; i--) {
+        const cy = top + (i + 0.5) * dy;
+        c.arc(left, cy, dy / 2, Math.PI / 2, -Math.PI / 2, false);
+      }
+      c.stroke();
+    }
+
+    function drawCalloutBadge(c, x, y, num, color, lw) {
+      const r = Math.max(18, lw * 3.5 + 10);
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fillStyle = color;
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = '#ffffff';
+      c.stroke();
+
+      c.fillStyle = (color === '#ffffff' || color === '#f59e0b') ? '#0f172a' : '#ffffff';
+      c.font = `bold ${Math.round(r * 1.05)}px sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(String(num), x, y + 1);
+    }
+
+    function drawDimensionLine(c, x1, y1, x2, y2, text, color, lw) {
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const tickLen = Math.max(12, lw * 3);
+
+      c.beginPath();
+      c.moveTo(x1, y1);
+      c.lineTo(x2, y2);
+      c.stroke();
+
+      const perp = angle + Math.PI / 2;
+      [ [x1, y1], [x2, y2] ].forEach(([px, py]) => {
+        c.beginPath();
+        c.moveTo(px - tickLen * Math.cos(perp), py - tickLen * Math.sin(perp));
+        c.lineTo(px + tickLen * Math.cos(perp), py + tickLen * Math.sin(perp));
+        c.stroke();
+      });
+
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      const distPx = Math.round(Math.hypot(x2 - x1, y2 - y1));
+      const label = text || `${distPx} px`;
+
+      c.save();
+      c.translate(mx, my);
+      let textAngle = angle;
+      if (textAngle > Math.PI / 2 || textAngle < -Math.PI / 2) {
+        textAngle += Math.PI;
+      }
+      c.rotate(textAngle);
+
+      const fontSize = Math.max(15, lw * 3 + 8);
+      c.font = `bold ${fontSize}px sans-serif`;
+      const metrics = c.measureText(label);
+      const padX = 8;
+      const boxW = metrics.width + padX * 2;
+      const boxH = fontSize + 8;
+
+      c.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      c.fillRect(-boxW / 2, -boxH / 2, boxW, boxH);
+      c.strokeStyle = color;
+      c.lineWidth = 2;
+      c.strokeRect(-boxW / 2, -boxH / 2, boxW, boxH);
+
+      c.fillStyle = '#ffffff';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(label, 0, 1);
+      c.restore();
+    }
+
+    function drawTextTag(c, x, y, text, color, lw) {
+      if (!text) return;
+      const fontSize = Math.max(18, lw * 3.5 + 12);
+      c.font = `bold ${fontSize}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+      const metrics = c.measureText(text);
+      const padX = 12;
+      const padY = 8;
+      const boxW = metrics.width + padX * 2;
+      const boxH = fontSize + padY * 2;
+
+      c.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      roundRect(c, x, y - boxH / 2, boxW, boxH, 8);
+      c.fill();
+
+      c.lineWidth = 2.5;
+      c.strokeStyle = color;
+      c.stroke();
+
+      c.fillStyle = (color === '#0f172a') ? '#ffffff' : color;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(text, x + padX, y + 1);
+    }
+
+    function roundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    }
+
+    function renderLoop() {
+      const rect = workspace.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      if (state.hasContent && state.bgImage) {
+        ctx.save();
+        const cx = rect.width / 2 + state.view.panX;
+        const cy = rect.height / 2 + state.view.panY;
+
+        ctx.translate(cx, cy);
+        ctx.rotate((state.view.rotation * Math.PI) / 180);
+        ctx.scale(
+          state.view.scale * (state.view.flipH ? -1 : 1),
+          state.view.scale * (state.view.flipV ? -1 : 1)
+        );
+        ctx.translate(-state.imgWidth / 2, -state.imgHeight / 2);
+
+        ctx.drawImage(state.bgImage, 0, 0, state.imgWidth, state.imgHeight);
+        drawAnnotationsOnContext(ctx, state.annotations);
+
+        const now = Date.now();
+        state.sync.peers.forEach((peer, id) => {
+          if (id !== state.sync.clientId && peer.liveDraft && (now - (peer.liveDraftAt || 0) < 1500)) {
+            drawAnnotationsOnContext(ctx, [peer.liveDraft]);
+          }
+        });
+
+        if (state.currentDraft) {
+          drawAnnotationsOnContext(ctx, [state.currentDraft]);
+        }
+
+        ctx.restore();
+        renderRemotePointers();
+      }
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    function renderRemotePointers() {
+      const now = Date.now();
+      state.sync.peers.forEach((peer, id) => {
+        if (id === state.sync.clientId) return;
+        if (now - peer.lastSeen > 25000) return;
+        if (typeof peer.x !== 'number' || typeof peer.y !== 'number') return;
+
+        const scr = worldToScreen(peer.x, peer.y);
+        ctx.save();
+
+        if (peer.laserActive) {
+          const grad = ctx.createRadialGradient(scr.x, scr.y, 2, scr.x, scr.y, 24);
+          grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+          grad.addColorStop(0.35, 'rgba(239, 68, 68, 0.95)');
+          grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(scr.x, scr.y, 24, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = peer.color || '#3b82f6';
+          ctx.beginPath();
+          ctx.arc(scr.x, scr.y, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        const tagText = peer.name || '遠端工班';
+        ctx.font = 'bold 12px sans-serif';
+        const tw = ctx.measureText(tagText).width;
+        ctx.fillStyle = peer.laserActive ? '#dc2626' : (peer.color || '#2563eb');
+        roundRect(ctx, scr.x + 10, scr.y - 10, tw + 12, 20, 6);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tagText, scr.x + 16, scr.y);
+
+        ctx.restore();
+      });
+    }
+
+    function bindEvents() {
+      window.addEventListener('resize', resizeCanvas);
+
+      document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.tool = btn.dataset.tool;
+        });
+      });
+
+      document.querySelectorAll('.size-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.lineWidth = Number(btn.dataset.size);
+        });
+      });
+
+      document.getElementById('btnZoomIn').addEventListener('click', () => zoomBy(1.25));
+      document.getElementById('btnZoomOut').addEventListener('click', () => zoomBy(0.8));
+      document.getElementById('btnFitScreen').addEventListener('click', () => fitToScreen(true));
+
+      document.getElementById('btnRotLeft').addEventListener('click', () => rotateBy(-90));
+      document.getElementById('btnRotRight').addEventListener('click', () => rotateBy(90));
+      document.getElementById('btnRotReset').addEventListener('click', () => {
+        state.view.rotation = 0;
+        updateViewportHUD();
+        broadcastViewChange(true);
+      });
+
+      document.getElementById('rotSlider').addEventListener('input', (e) => {
+        state.view.rotation = Number(e.target.value);
+        updateViewportHUD();
+        broadcastViewChange(false);
+      });
+
+      document.getElementById('btnFlipH').addEventListener('click', () => {
+        state.view.flipH = !state.view.flipH;
+        broadcastViewChange(true);
+      });
+      document.getElementById('btnFlipV').addEventListener('click', () => {
+        state.view.flipV = !state.view.flipV;
+        broadcastViewChange(true);
+      });
+
+      workspace.addEventListener('wheel', (e) => {
+        if (!state.hasContent) return;
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 0.89;
+        const rect = workspace.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        zoomAtPoint(factor, mx, my);
+      }, { passive: false });
+
+      canvas.addEventListener('pointerdown', onPointerDown);
+      canvas.addEventListener('pointermove', onPointerMove);
+      canvas.addEventListener('pointerup', onPointerUp);
+      canvas.addEventListener('pointercancel', onPointerUp);
+
+      const triggerImgUpload = () => document.getElementById('fileInputImg').click();
+      document.getElementById('btnUploadImg').addEventListener('click', triggerImgUpload);
+      document.getElementById('btnEmptyUpload').addEventListener('click', triggerImgUpload);
+      document.getElementById('fileInputImg').addEventListener('change', (e) => {
+        if (e.target.files[0]) loadImageFromFile(e.target.files[0]);
+        e.target.value = '';
+      });
+
+      document.getElementById('btnEmptyBlank').addEventListener('click', () => createBlankBoard(true));
+
+      workspace.addEventListener('dragover', (e) => e.preventDefault());
+      workspace.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          loadImageFromFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      window.addEventListener('paste', (e) => {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        for (let item of items) {
+          if (item.type.startsWith('image/')) {
+            loadImageFromFile(item.getAsFile());
+            break;
+          }
+        }
+      });
+
+      document.getElementById('btnUndo').addEventListener('click', undoAnnotation);
+      document.getElementById('btnRedo').addEventListener('click', redoAnnotation);
+      document.getElementById('btnClearAll').addEventListener('click', () => {
+        if (!state.annotations.length) return;
+        if (confirm('確定要清除目前圖面上的所有標註嗎？')) {
+          state.redoStack = [...state.annotations];
+          state.annotations = [];
+          broadcastAnnotationsUpdate();
+          showToast('已清除所有標註');
+        }
+      });
+
+      // 房號與一鍵邀請連結
+      document.getElementById('btnOpenRoomModal').addEventListener('click', () => {
+        const activeRoom = state.sync.roomId || generateRandomRoomCode();
+        document.getElementById('inputUserName').value = state.sync.userName;
+        document.getElementById('inputRoomId').value = activeRoom;
+        document.getElementById('selectSyncRole').value = state.sync.role;
+        document.getElementById('inputInvitePreview').value = buildInviteUrl(activeRoom);
+        openModal('roomModal');
+      });
+
+      document.getElementById('inputRoomId').addEventListener('input', (e) => {
+        const r = e.target.value.trim().toUpperCase();
+        document.getElementById('inputInvitePreview').value = r ? buildInviteUrl(r) : '';
+      });
+
+      document.getElementById('btnEmptyRoom').addEventListener('click', () => {
+        document.getElementById('btnOpenRoomModal').click();
+      });
+
+      document.getElementById('btnGenRoomId').addEventListener('click', () => {
+        const code = generateRandomRoomCode();
+        document.getElementById('inputRoomId').value = code;
+        document.getElementById('inputInvitePreview').value = buildInviteUrl(code);
+      });
+
+      document.getElementById('btnCopyInviteModal').addEventListener('click', () => {
+        const r = document.getElementById('inputRoomId').value.trim().toUpperCase();
+        copyInviteLink(r);
+      });
+
+      document.getElementById('btnQuickInvite').addEventListener('click', () => {
+        if (!state.sync.roomId) {
+          const code = generateRandomRoomCode();
+          connectToRoom(code);
+          copyInviteLink(code);
+        } else {
+          copyInviteLink(state.sync.roomId);
+        }
+      });
+
+      document.getElementById('btnCopyInviteHud').addEventListener('click', () => {
+        copyInviteLink(state.sync.roomId);
+      });
+
+      document.getElementById('btnConnectRoom').addEventListener('click', () => {
+        const name = document.getElementById('inputUserName').value.trim() || '現場工班';
+        const room = document.getElementById('inputRoomId').value.trim().toUpperCase();
+        const role = document.getElementById('selectSyncRole').value;
+        if (!room) {
+          showToast('請輸入同步房號');
+          return;
+        }
+        state.sync.userName = name;
+        state.sync.role = role;
+        localStorage.setItem('wb_username', name);
+        connectToRoom(room);
+        copyInviteLink(room);
+        closeModal('roomModal');
+      });
+
+      document.getElementById('btnDisconnectRoom').addEventListener('click', () => {
+        disconnectRoom();
+        closeModal('roomModal');
+      });
+
+      document.getElementById('btnToggleFollow').addEventListener('click', () => {
+        state.sync.followView = !state.sync.followView;
+        const btn = document.getElementById('btnToggleFollow');
+        const lbl = document.getElementById('followLabel');
+        lbl.textContent = state.sync.followView ? '跟隨:開' : '自由:開';
+        btn.classList.toggle('btn-active', state.sync.followView);
+        showToast(state.sync.followView ? '已開啟視角同步跟隨' : '已切換為本機自由檢視');
+      });
+
+      document.getElementById('btnSyncAll').addEventListener('click', () => {
+        if (!state.sync.connected) {
+          showToast('目前為單機模式，請先點擊左上角建立或加入房號');
+          return;
+        }
+        broadcastFullState();
+        showToast('已強制將完整圖面、視角與標註同步至房內所有工班');
+      });
+
+      // 視訊討論控制
+      document.getElementById('btnToggleVideo').addEventListener('click', () => {
+        if (!state.video.active) {
+          startVideoCall();
+        } else {
+          const dock = document.getElementById('videoDock');
+          dock.classList.toggle('minimized');
+        }
+      });
+      document.getElementById('btnMinimizeVideo').addEventListener('click', () => {
+        document.getElementById('videoDock').classList.toggle('minimized');
+      });
+      document.getElementById('btnLeaveVideo').addEventListener('click', () => {
+        stopVideoCall(true);
+      });
+      document.getElementById('btnToggleMic').addEventListener('click', toggleMic);
+      document.getElementById('btnToggleCam').addEventListener('click', toggleCam);
+      document.getElementById('btnSwitchCam').addEventListener('click', switchCamera);
+
+      // 文字與尺寸輸入 Modal
+      document.querySelectorAll('.phrase-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const inp = document.getElementById('inputAnnotationText');
+          inp.value = (inp.value ? inp.value + ' ' : '') + chip.textContent;
+          inp.focus();
+        });
+      });
+
+      document.getElementById('btnConfirmText').addEventListener('click', confirmTextOrDimModal);
+      document.getElementById('inputAnnotationText').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') confirmTextOrDimModal();
+      });
+
+      // 匯出 JPG
+      document.getElementById('btnOpenExport').addEventListener('click', () => {
+        if (!state.hasContent) {
+          showToast('請先載入圖片或開啟空白白板');
+          return;
+        }
+        const nowStr = new Date().toISOString().slice(0, 10);
+        document.getElementById('inputExportFilename').value = `同步白板標註_${nowStr}`;
+        openModal('exportModal');
+      });
+
+      document.getElementById('btnDoExportJpg').addEventListener('click', exportAsJpg);
+
+      // 專案檔存取
+      document.getElementById('btnProjectIO').addEventListener('click', () => openModal('projectModal'));
+      document.getElementById('btnSaveProjectJson').addEventListener('click', saveProjectAsJson);
+      document.getElementById('btnLoadProjectJson').addEventListener('click', () => {
+        document.getElementById('fileInputProj').click();
+      });
+      document.getElementById('fileInputProj').addEventListener('change', (e) => {
+        if (e.target.files[0]) loadProjectFromJson(e.target.files[0]);
+        e.target.value = '';
+      });
+    }
+
+    function zoomBy(factor) {
+      const rect = workspace.getBoundingClientRect();
+      zoomAtPoint(factor, rect.width / 2, rect.height / 2);
+    }
+
+    function zoomAtPoint(factor, sx, sy) {
+      const rect = workspace.getBoundingClientRect();
+      const oldScale = state.view.scale;
+      const newScale = Math.max(0.05, Math.min(15, oldScale * factor));
+      const actualFactor = newScale / oldScale;
+
+      const cx = rect.width / 2 + state.view.panX;
+      const cy = rect.height / 2 + state.view.panY;
+
+      state.view.panX = sx - (sx - cx) * actualFactor - rect.width / 2;
+      state.view.panY = sy - (sy - cy) * actualFactor - rect.height / 2;
+      state.view.scale = newScale;
+
+      updateViewportHUD();
+      broadcastViewChange(false);
+    }
+
+    function rotateBy(deg) {
+      state.view.rotation = (state.view.rotation + deg) % 360;
+      updateViewportHUD();
+      broadcastViewChange(true);
+    }
+
+    function onPointerDown(e) {
+      if (!state.hasContent) return;
+      canvas.setPointerCapture(e.pointerId);
+      const rect = workspace.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      state.pointers.set(e.pointerId, { x: sx, y: sy });
+
+      if (state.pointers.size === 2) {
+        state.isDrawing = false;
+        state.currentDraft = null;
+        broadcastLiveDraft(null);
+        const pts = Array.from(state.pointers.values());
+        state.lastPanMid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+        state.lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        return;
+      }
+
+      if (state.pointers.size > 2) return;
+
+      const worldPt = screenToWorld(sx, sy);
+
+      if (state.tool === 'pan') {
+        state.lastPanMid = { x: sx, y: sy };
+        return;
+      }
+
+      if (state.tool === 'laser') {
+        state.isDrawing = true;
+        broadcastLaser(worldPt.x, worldPt.y, true);
+        return;
+      }
+
+      if (state.tool === 'eraser') {
+        state.isDrawing = true;
+        eraseAtWorldPoint(worldPt);
+        return;
+      }
+
+      if (state.tool === 'callout') {
+        const obj = {
+          id: genId(),
+          type: 'callout',
+          x: worldPt.x,
+          y: worldPt.y,
+          num: state.calloutCounter++,
+          color: state.color,
+          lineWidth: state.lineWidth
+        };
+        pushAnnotation(obj);
+        return;
+      }
+
+      if (state.tool === 'text') {
+        state.pendingTextPos = worldPt;
+        state.pendingDimObj = null;
+        document.getElementById('textModalTitle').textContent = '🔤 新增高對比工程標註文字';
+        document.getElementById('inputAnnotationText').value = '';
+        openModal('textModal');
+        setTimeout(() => document.getElementById('inputAnnotationText').focus(), 100);
+        return;
+      }
+
+      state.isDrawing = true;
+      const base = {
+        id: genId(),
+        type: state.tool,
+        color: state.color,
+        lineWidth: state.lineWidth
+      };
+
+      if (state.tool === 'pen' || state.tool === 'highlighter') {
+        state.currentDraft = { ...base, points: [worldPt] };
+      } else {
+        state.currentDraft = { ...base, x1: worldPt.x, y1: worldPt.y, x2: worldPt.x, y2: worldPt.y };
+      }
+      broadcastLiveDraft(state.currentDraft);
+    }
+
+    function onPointerMove(e) {
+      if (!state.hasContent) return;
+      const rect = workspace.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+
+      if (state.pointers.has(e.pointerId)) {
+        state.pointers.set(e.pointerId, { x: sx, y: sy });
+      }
+
+      if (state.pointers.size === 2) {
+        const pts = Array.from(state.pointers.values());
+        const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+
+        if (state.lastPanMid) {
+          state.view.panX += mid.x - state.lastPanMid.x;
+          state.view.panY += mid.y - state.lastPanMid.y;
+        }
+        if (state.lastPinchDist && dist > 10) {
+          const factor = dist / state.lastPinchDist;
+          zoomAtPoint(factor, mid.x, mid.y);
+        }
+        state.lastPanMid = mid;
+        state.lastPinchDist = dist;
+        broadcastViewChange(false);
+        return;
+      }
+
+      const worldPt = screenToWorld(sx, sy);
+
+      if (state.tool === 'pan' && state.pointers.size === 1 && state.lastPanMid) {
+        state.view.panX += sx - state.lastPanMid.x;
+        state.view.panY += sy - state.lastPanMid.y;
+        state.lastPanMid = { x: sx, y: sy };
+        broadcastViewChange(false);
+        return;
+      }
+
+      if (state.tool === 'laser') {
+        broadcastLaser(worldPt.x, worldPt.y, state.isDrawing);
+        return;
+      }
+
+      if (state.tool === 'eraser' && state.isDrawing) {
+        eraseAtWorldPoint(worldPt);
+        return;
+      }
+
+      if (state.isDrawing && state.currentDraft) {
+        if (state.currentDraft.type === 'pen' || state.currentDraft.type === 'highlighter') {
+          state.currentDraft.points.push(worldPt);
+        } else {
+          state.currentDraft.x2 = worldPt.x;
+          state.currentDraft.y2 = worldPt.y;
+        }
+        broadcastLiveDraft(state.currentDraft);
+      }
+    }
+
+    function onPointerUp(e) {
+      state.pointers.delete(e.pointerId);
+      if (state.pointers.size < 2) {
+        state.lastPinchDist = null;
+      }
+      if (state.pointers.size === 0) {
+        state.lastPanMid = null;
+      }
+
+      if (state.tool === 'laser' && state.isDrawing) {
+        state.isDrawing = false;
+        broadcastLaser(0, 0, false);
+        return;
+      }
+
+      if (state.tool === 'eraser') {
+        state.isDrawing = false;
+        return;
+      }
+
+      if (state.isDrawing && state.currentDraft) {
+        const draft = state.currentDraft;
+        state.isDrawing = false;
+        state.currentDraft = null;
+        broadcastLiveDraft(null);
+
+        if (draft.type === 'dimension') {
+          const dist = Math.hypot(draft.x2 - draft.x1, draft.y2 - draft.y1);
+          if (dist < 10) return;
+          state.pendingDimObj = draft;
+          state.pendingTextPos = null;
+          document.getElementById('textModalTitle').textContent = '📐 輸入尺寸標示數值（例如：1500 mm）';
+          document.getElementById('inputAnnotationText').value = '';
+          openModal('textModal');
+          setTimeout(() => document.getElementById('inputAnnotationText').focus(), 100);
+          return;
+        }
+
+        pushAnnotation(draft);
+      }
+    }
+
+    function confirmTextOrDimModal() {
+      const txt = document.getElementById('inputAnnotationText').value.trim();
+      if (state.pendingTextPos) {
+        if (txt) {
+          pushAnnotation({
+            id: genId(),
+            type: 'text',
+            x: state.pendingTextPos.x,
+            y: state.pendingTextPos.y,
+            text: txt,
+            color: state.color,
+            lineWidth: state.lineWidth
+          });
+        }
+        state.pendingTextPos = null;
+      } else if (state.pendingDimObj) {
+        state.pendingDimObj.text = txt || `${Math.round(Math.hypot(state.pendingDimObj.x2 - state.pendingDimObj.x1, state.pendingDimObj.y2 - state.pendingDimObj.y1))} px`;
+        pushAnnotation(state.pendingDimObj);
+        state.pendingDimObj = null;
+      }
+      closeModal('textModal');
+    }
+
+    function pushAnnotation(obj) {
+      state.annotations.push(obj);
+      state.redoStack = [];
+      broadcastSingleAnnotation(obj);
+    }
+
+    function undoAnnotation() {
+      if (!state.annotations.length) return;
+      const popped = state.annotations.pop();
+      state.redoStack.push(popped);
+      broadcastAnnotationsUpdate();
+    }
+
+    function redoAnnotation() {
+      if (!state.redoStack.length) return;
+      const restored = state.redoStack.pop();
+      state.annotations.push(restored);
+      broadcastAnnotationsUpdate();
+    }
+
+    function eraseAtWorldPoint(pt) {
+      const threshold = 24 / state.view.scale;
+      const prevLen = state.annotations.length;
+      state.annotations = state.annotations.filter(item => !isPointNearAnnotation(pt, item, threshold));
+      if (state.annotations.length !== prevLen) {
+        broadcastAnnotationsUpdate();
+      }
+    }
+
+    function isPointNearAnnotation(pt, item, tol) {
+      if (item.type === 'pen' || item.type === 'highlighter') {
+        return item.points.some(p => Math.hypot(p.x - pt.x, p.y - pt.y) <= tol);
+      }
+      if (item.type === 'callout' || item.type === 'text') {
+        return Math.hypot(item.x - pt.x, item.y - pt.y) <= tol * 2;
+      }
+      if ('x1' in item && 'x2' in item) {
+        const minX = Math.min(item.x1, item.x2) - tol;
+        const maxX = Math.max(item.x1, item.x2) + tol;
+        const minY = Math.min(item.y1, item.y2) - tol;
+        const maxY = Math.max(item.y1, item.y2) + tol;
+        return pt.x >= minX && pt.x <= maxX && pt.y >= minY && pt.y <= maxY;
+      }
+      return false;
+    }
+
+    function genId() {
+      return Date.now().toString(36) + Math.random().toString(36).substring(2, 6);
+    }
+
+    function exportAsJpg() {
+      const filename = (document.getElementById('inputExportFilename').value.trim() || '現場圖面標註') + '.jpg';
+      const scope = document.getElementById('selectExportScope').value;
+      const watermarkText = document.getElementById('inputWatermark').value.trim();
+      const includeWatermark = document.getElementById('chkIncludeWatermark').checked;
+
+      const outCanvas = document.createElement('canvas');
+      const octx = outCanvas.getContext('2d');
+
+      if (scope === 'full_rotated') {
+        const rad = (state.view.rotation * Math.PI) / 180;
+        const absCos = Math.abs(Math.cos(rad));
+        const absSin = Math.abs(Math.sin(rad));
+        const rotW = Math.round(state.imgWidth * absCos + state.imgHeight * absSin);
+        const rotH = Math.round(state.imgWidth * absSin + state.imgHeight * absCos);
+
+        const footerBarH = includeWatermark ? Math.max(44, Math.round(rotH * 0.04)) : 0;
+        outCanvas.width = rotW;
+        outCanvas.height = rotH + footerBarH;
+
+        octx.fillStyle = '#ffffff';
+        octx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+
+        octx.save();
+        octx.translate(rotW / 2, rotH / 2);
+        octx.rotate(rad);
+        octx.scale(state.view.flipH ? -1 : 1, state.view.flipV ? -1 : 1);
+        octx.translate(-state.imgWidth / 2, -state.imgHeight / 2);
+
+        octx.drawImage(state.bgImage, 0, 0, state.imgWidth, state.imgHeight);
+        drawAnnotationsOnContext(octx, state.annotations);
+        octx.restore();
+
+        if (includeWatermark) {
+          drawExportFooter(octx, outCanvas.width, rotH, footerBarH, watermarkText);
+        }
+      } else {
+        const rect = workspace.getBoundingClientRect();
+        const scaleMultiplier = 2;
+        const footerBarH = includeWatermark ? 56 : 0;
+        outCanvas.width = Math.round(rect.width * scaleMultiplier);
+        outCanvas.height = Math.round(rect.height * scaleMultiplier) + footerBarH;
+
+        octx.fillStyle = '#0f172a';
+        octx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+
+        octx.save();
+        octx.scale(scaleMultiplier, scaleMultiplier);
+        const cx = rect.width / 2 + state.view.panX;
+        const cy = rect.height / 2 + state.view.panY;
+        octx.translate(cx, cy);
+        octx.rotate((state.view.rotation * Math.PI) / 180);
+        octx.scale(
+          state.view.scale * (state.view.flipH ? -1 : 1),
+          state.view.scale * (state.view.flipV ? -1 : 1)
+        );
+        octx.translate(-state.imgWidth / 2, -state.imgHeight / 2);
+
+        octx.drawImage(state.bgImage, 0, 0, state.imgWidth, state.imgHeight);
+        drawAnnotationsOnContext(octx, state.annotations);
+        octx.restore();
+
+        if (includeWatermark) {
+          drawExportFooter(octx, outCanvas.width, outCanvas.height - footerBarH, footerBarH, watermarkText);
+        }
+      }
+
+      outCanvas.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        closeModal('exportModal');
+        showToast(`已成功儲存 JPG 檔：${filename}`);
+      }, 'image/jpeg', 0.92);
+    }
+
+    function drawExportFooter(c, width, startY, barH, customNote) {
+      c.fillStyle = '#0f172a';
+      c.fillRect(0, startY, width, barH);
+      c.fillStyle = '#f8fafc';
+      const fontSize = Math.max(15, Math.round(barH * 0.45));
+      c.font = `bold ${fontSize}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+      c.textBaseline = 'middle';
+
+      const now = new Date();
+      const timeStr = `${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+      const roomTag = state.sync.connected ? `｜房號: ${state.sync.roomId}` : '';
+      const leftText = `📐 同步白板 v2${roomTag}｜${state.sync.userName}`;
+      const rightText = `${customNote ? customNote + ' ｜ ' : ''}${timeStr}`;
+
+      c.textAlign = 'left';
+      c.fillText(leftText, 16, startY + barH / 2);
+      c.textAlign = 'right';
+      c.fillText(rightText, width - 16, startY + barH / 2);
+    }
+
+    function saveProjectAsJson() {
+      if (!state.hasContent) {
+        showToast('目前白板尚無內容可儲存');
+        return;
+      }
+      const payload = {
+        version: '2.0',
+        timestamp: new Date().toISOString(),
+        bgDataUrl: state.bgDataUrl,
+        imgWidth: state.imgWidth,
+        imgHeight: state.imgHeight,
+        view: state.view,
+        annotations: state.annotations,
+        calloutCounter: state.calloutCounter
+      };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `白板專案_v2_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      closeModal('projectModal');
+      showToast('專案檔 (.json) 已匯出');
+    }
+
+    function loadProjectFromJson(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!data.bgDataUrl) throw new Error('無效專案檔');
+          const img = new Image();
+          img.onload = () => {
+            state.bgImage = img;
+            state.bgDataUrl = data.bgDataUrl;
+            state.imgWidth = data.imgWidth || img.width;
+            state.imgHeight = data.imgHeight || img.height;
+            state.annotations = data.annotations || [];
+            state.calloutCounter = data.calloutCounter || (state.annotations.length + 1);
+            if (data.view) Object.assign(state.view, data.view);
+            state.hasContent = true;
+            document.getElementById('emptyOverlay').style.display = 'none';
+            updateViewportHUD();
+            closeModal('projectModal');
+            broadcastFullState();
+            showToast('已還原專案檔與所有標註圖層');
+          };
+          img.src = data.bgDataUrl;
+        } catch (err) {
+          showToast('讀取專案檔失敗，格式不正確');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function generateRandomRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = 'WB-';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function checkUrlRoomParam() {
+      const params = new URLSearchParams(window.location.search);
+      const room = (params.get('room') || '').trim().toUpperCase();
+      if (room) {
+        state.sync.role = 'peer';
+        connectToRoom(room);
+      }
+    }
+
+    function connectToRoom(roomId) {
+      disconnectRoom(true);
+      state.sync.roomId = roomId;
+      state.sync.brokerIndex = 0;
+
+      const dot = document.getElementById('connDot');
+      const disp = document.getElementById('roomDisplay');
+      dot.className = 'status-dot connecting';
+      disp.textContent = `連線 (${roomId})`;
+
+      if ('BroadcastChannel' in window) {
+        state.sync.bc = new BroadcastChannel(`sync_wb_${roomId}`);
+        state.sync.bc.onmessage = (ev) => handleIncomingSyncMessage(ev.data);
+      }
+
+      startHeartbeat();
+      tryConnectMqttBroker(roomId);
+    }
+
+    function tryConnectMqttBroker(roomId) {
+      if (!window.mqtt || !state.sync.roomId) return;
+      if (state.sync.mqttClient) {
+        try { state.sync.mqttClient.end(true); } catch (e) {}
+      }
+
+      const brokerUrl = MQTT_BROKERS[state.sync.brokerIndex % MQTT_BROKERS.length];
+      const topic = `dachang/field_whiteboard/v2/${roomId}`;
+
+      try {
+        const client = window.mqtt.connect(brokerUrl, {
+          clientId: 'wb2_' + state.sync.clientId + '_' + Math.floor(Math.random() * 10000),
+          clean: true,
+          connectTimeout: 6000,
+          reconnectPeriod: 2500,
+          keepalive: 20
+        });
+
+        client.on('connect', () => {
+          state.sync.connected = true;
+          document.getElementById('connDot').className = 'status-dot online';
+          document.getElementById('roomDisplay').textContent = roomId;
+          document.getElementById('syncHud').style.display = 'flex';
+          client.subscribe(topic);
+          registerSelfPeer();
+          sendSyncPayload({ type: 'hello', name: state.sync.userName, role: state.sync.role });
+          sendSyncPayload({ type: 'request_state' });
+          showToast(`已連線同步房號：${roomId}`);
+        });
+
+        client.on('message', (t, message) => {
+          try {
+            const data = JSON.parse(message.toString());
+            handleIncomingSyncMessage(data);
+          } catch (e) {}
+        });
+
+        client.on('offline', () => {
+          document.getElementById('connDot').className = 'status-dot connecting';
+          document.getElementById('roomDisplay').textContent = `重連 (${roomId})`;
+        });
+
+        client.on('error', () => {
+          state.sync.brokerIndex++;
+          if (state.sync.brokerIndex < MQTT_BROKERS.length * 2) {
+            setTimeout(() => {
+              if (state.sync.roomId === roomId) tryConnectMqttBroker(roomId);
+            }, 1500);
+          } else {
+            document.getElementById('connDot').className = 'status-dot';
+            document.getElementById('roomDisplay').textContent = `離線 (${roomId})`;
+          }
+        });
+
+        state.sync.mqttClient = client;
+      } catch (err) {
+        document.getElementById('connDot').className = 'status-dot';
+        document.getElementById('roomDisplay').textContent = `離線 (${roomId})`;
+      }
+    }
+
+    function startHeartbeat() {
+      if (state.sync.heartbeatTimer) clearInterval(state.sync.heartbeatTimer);
+      state.sync.heartbeatTimer = setInterval(() => {
+        if (!state.sync.roomId) return;
+        registerSelfPeer();
+        sendSyncPayload({ type: 'ping', name: state.sync.userName, role: state.sync.role });
+        const now = Date.now();
+        let changed = false;
+        state.sync.peers.forEach((p, id) => {
+          if (id !== state.sync.clientId && now - p.lastSeen > 30000) {
+            state.sync.peers.delete(id);
+            closePeerConnection(id);
+            changed = true;
+          }
+        });
+        if (changed) renderPeerListUI();
+      }, 6000);
+    }
+
+    function disconnectRoom(silent = false) {
+      if (state.sync.heartbeatTimer) {
+        clearInterval(state.sync.heartbeatTimer);
+        state.sync.heartbeatTimer = null;
+      }
+      if (state.sync.mqttClient) {
+        try { state.sync.mqttClient.end(true); } catch (e) {}
+        state.sync.mqttClient = null;
+      }
+      if (state.sync.bc) {
+        state.sync.bc.close();
+        state.sync.bc = null;
+      }
+      stopVideoCall(false);
+      state.sync.connected = false;
+      state.sync.roomId = '';
+      state.sync.peers.clear();
+      document.getElementById('connDot').className = 'status-dot';
+      document.getElementById('roomDisplay').textContent = '單機';
+      document.getElementById('syncHud').style.display = 'none';
+      if (!silent) showToast('已中斷遠端連線，切換為單機離線模式');
+    }
+
+    function sendSyncPayload(payload) {
+      if (!state.sync.roomId) return;
+      const packet = {
+        ...payload,
+        senderId: state.sync.clientId,
+        senderName: state.sync.userName,
+        ts: Date.now()
+      };
+      const raw = JSON.stringify(packet);
+
+      if (state.sync.bc) {
+        try { state.sync.bc.postMessage(packet); } catch (e) {}
+      }
+      if (state.sync.mqttClient && state.sync.mqttClient.connected) {
+        state.sync.mqttClient.publish(`dachang/field_whiteboard/v2/${state.sync.roomId}`, raw, { qos: 0 });
+      }
+    }
+
+    function registerSelfPeer() {
+      state.sync.peers.set(state.sync.clientId, {
+        name: state.sync.userName + ' (我)',
+        color: '#f59e0b',
+        lastSeen: Date.now()
+      });
+      renderPeerListUI();
+    }
+
+    function renderPeerListUI() {
+      const container = document.getElementById('peerList');
+      container.innerHTML = '';
+      state.sync.peers.forEach((p, id) => {
+        const tag = document.createElement('span');
+        tag.className = 'peer-tag';
+        tag.style.backgroundColor = id === state.sync.clientId ? '#d97706' : (p.color || '#2563eb');
+        tag.textContent = p.name;
+        container.appendChild(tag);
+      });
+    }
+
+    function broadcastViewChange(immediate = false) {
+      if (!state.sync.roomId) return;
+      const now = Date.now();
+      if (!immediate && now - state.sync.lastViewBroadcast < 45) return;
+      state.sync.lastViewBroadcast = now;
+      sendSyncPayload({ type: 'view', view: state.view });
+    }
+
+    function broadcastLiveDraft(draftObj) {
+      if (!state.sync.roomId) return;
+      const now = Date.now();
+      if (draftObj && now - state.sync.lastLiveDraftBroadcast < 35) return;
+      state.sync.lastLiveDraftBroadcast = now;
+      sendSyncPayload({ type: 'live_draft', draft: draftObj });
+    }
+
+    function broadcastSingleAnnotation(obj) {
+      if (!state.sync.roomId) return;
+      sendSyncPayload({
+        type: 'add_ann',
+        annotation: obj,
+        calloutCounter: state.calloutCounter
+      });
+    }
+
+    function broadcastAnnotationsUpdate() {
+      if (!state.sync.roomId) return;
+      sendSyncPayload({
+        type: 'sync_anns',
+        annotations: state.annotations,
+        calloutCounter: state.calloutCounter
+      });
+    }
+
+    function broadcastLaser(wx, wy, active) {
+      if (!state.sync.roomId) return;
+      const now = Date.now();
+      if (active && now - state.sync.lastLaserBroadcast < 35) return;
+      state.sync.lastLaserBroadcast = now;
+      sendSyncPayload({
+        type: 'pointer',
+        x: wx,
+        y: wy,
+        laserActive: active
+      });
+    }
+
+    function broadcastFullState() {
+      if (!state.sync.roomId || !state.hasContent) return;
+      sendSyncPayload({
+        type: 'full_state',
+        bgDataUrl: state.bgDataUrl,
+        imgWidth: state.imgWidth,
+        imgHeight: state.imgHeight,
+        view: state.view,
+        annotations: state.annotations,
+        calloutCounter: state.calloutCounter
+      });
+    }
+
+    function handleIncomingSyncMessage(data) {
+      if (!data || data.senderId === state.sync.clientId) return;
+
+      const existingPeer = state.sync.peers.get(data.senderId) || {
+        name: data.senderName || '遠端工班',
+        color: '#3b82f6'
+      };
+      existingPeer.name = data.senderName || existingPeer.name;
+      existingPeer.lastSeen = Date.now();
+      state.sync.peers.set(data.senderId, existingPeer);
+      renderPeerListUI();
+
+      if (data.type === 'hello') {
+        showToast(`👷 ${data.senderName} 已加入同步白板`);
+        if (state.hasContent) {
+          setTimeout(() => broadcastFullState(), 350);
+        }
+        if (state.video.active && state.video.localStream) {
+          initiateWebRtcOffer(data.senderId);
+        }
+      } else if (data.type === 'request_state') {
+        if (state.hasContent) {
+          broadcastFullState();
+        }
+      } else if (data.type === 'full_state') {
+        if (data.bgDataUrl && data.bgDataUrl !== state.bgDataUrl) {
+          const img = new Image();
+          img.onload = () => {
+            state.bgImage = img;
+            state.bgDataUrl = data.bgDataUrl;
+            state.imgWidth = data.imgWidth || img.width;
+            state.imgHeight = data.imgHeight || img.height;
+            state.annotations = data.annotations || [];
+            state.calloutCounter = data.calloutCounter || 1;
+            if (data.view && state.sync.followView) {
+              Object.assign(state.view, data.view);
+              updateViewportHUD();
+            }
+            state.hasContent = true;
+            document.getElementById('emptyOverlay').style.display = 'none';
+            showToast(`已同步「${data.senderName}」的圖面與標註`);
+          };
+          img.src = data.bgDataUrl;
+        } else {
+          state.annotations = data.annotations || [];
+          state.calloutCounter = data.calloutCounter || 1;
+          if (data.view && state.sync.followView) {
+            Object.assign(state.view, data.view);
+            updateViewportHUD();
+          }
+        }
+      } else if (data.type === 'view') {
+        if (state.sync.followView && data.view) {
+          Object.assign(state.view, data.view);
+          updateViewportHUD();
+        }
+      } else if (data.type === 'live_draft') {
+        existingPeer.liveDraft = data.draft || null;
+        existingPeer.liveDraftAt = Date.now();
+      } else if (data.type === 'add_ann') {
+        existingPeer.liveDraft = null;
+        if (data.annotation && !state.annotations.some(a => a.id === data.annotation.id)) {
+          state.annotations.push(data.annotation);
+          if (data.calloutCounter) state.calloutCounter = Math.max(state.calloutCounter, data.calloutCounter);
+        }
+      } else if (data.type === 'sync_anns') {
+        state.annotations = data.annotations || [];
+        if (data.calloutCounter) state.calloutCounter = data.calloutCounter;
+      } else if (data.type === 'pointer') {
+        existingPeer.x = data.x;
+        existingPeer.y = data.y;
+        existingPeer.laserActive = data.laserActive;
+      } else if (data.type === 'rtc_signal' && data.targetId === state.sync.clientId) {
+        handleWebRtcSignal(data.senderId, data.senderName, data.signal);
+      } else if (data.type === 'rtc_bye' && data.targetId === state.sync.clientId) {
+        closePeerConnection(data.senderId);
+      }
+    }
+
+    // --- 工班視訊討論 ---
+    async function startVideoCall() {
+      if (!state.sync.roomId) {
+        const autoRoom = generateRandomRoomCode();
+        connectToRoom(autoRoom);
+        showToast(`已自動建立視訊房號 ${autoRoom}，可點「邀請」傳給工班`);
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('此瀏覽器或連線環境不支援鏡頭/麥克風（請確認使用 HTTPS 網址）');
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: state.video.facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: true
+        });
+        state.video.localStream = stream;
+        state.video.active = true;
+        state.video.micEnabled = true;
+        state.video.camEnabled = true;
+
+        document.getElementById('videoDock').classList.add('active');
+        document.getElementById('videoDock').classList.remove('minimized');
+        document.getElementById('btnToggleVideo').classList.add('btn-call-active');
+        document.getElementById('videoBtnLabel').textContent = '視訊中';
+
+        renderLocalVideoTile(stream);
+        updateVideoButtonsUI();
+
+        sendSyncPayload({ type: 'rtc_join', name: state.sync.userName });
+        state.sync.peers.forEach((_, peerId) => {
+          if (peerId !== state.sync.clientId) {
+            initiateWebRtcOffer(peerId);
+          }
+        });
+        updateVideoCount();
+        showToast('已開啟工班視訊討論');
+      } catch (err) {
+        showToast('無法開啟鏡頭或麥克風，請檢查瀏覽器權限設定');
+      }
+    }
+
+    function stopVideoCall(notifyPeers = true) {
+      if (notifyPeers && state.sync.roomId) {
+        state.video.peerConnections.forEach((_, peerId) => {
+          sendSyncPayload({ type: 'rtc_bye', targetId: peerId });
+        });
+      }
+      state.video.peerConnections.forEach((_, peerId) => closePeerConnection(peerId));
+      state.video.peerConnections.clear();
+
+      if (state.video.localStream) {
+        state.video.localStream.getTracks().forEach(t => t.stop());
+        state.video.localStream = null;
+      }
+      state.video.active = false;
+      document.getElementById('videoDock').classList.remove('active');
+      document.getElementById('videoGrid').innerHTML = '';
+      document.getElementById('btnToggleVideo').classList.remove('btn-call-active');
+      document.getElementById('videoBtnLabel').textContent = '視訊';
+      updateVideoCount();
+    }
+
+    function toggleMic() {
+      if (!state.video.localStream) return;
+      state.video.micEnabled = !state.video.micEnabled;
+      state.video.localStream.getAudioTracks().forEach(t => t.enabled = state.video.micEnabled);
+      updateVideoButtonsUI();
+    }
+
+    function toggleCam() {
+      if (!state.video.localStream) return;
+      state.video.camEnabled = !state.video.camEnabled;
+      state.video.localStream.getVideoTracks().forEach(t => t.enabled = state.video.camEnabled);
+      updateVideoButtonsUI();
+    }
+
+    async function switchCamera() {
+      if (!state.video.active) return;
+      state.video.facingMode = state.video.facingMode === 'user' ? 'environment' : 'user';
+      try {
+        const newStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: state.video.facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        const newVideoTrack = newStream.getVideoTracks()[0];
+        if (state.video.localStream) {
+          const oldTrack = state.video.localStream.getVideoTracks()[0];
+          if (oldTrack) {
+            state.video.localStream.removeTrack(oldTrack);
+            oldTrack.stop();
+          }
+          state.video.localStream.addTrack(newVideoTrack);
+        }
+        state.video.peerConnections.forEach((pc) => {
+          const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
+          if (sender) sender.replaceTrack(newVideoTrack);
+        });
+        renderLocalVideoTile(state.video.localStream);
+        showToast(state.video.facingMode === 'environment' ? '已切換為後置鏡頭（拍現場）' : '已切換為前置鏡頭');
+      } catch (e) {
+        showToast('此裝置無法切換鏡頭');
+      }
+    }
+
+    function updateVideoButtonsUI() {
+      const micBtn = document.getElementById('btnToggleMic');
+      const camBtn = document.getElementById('btnToggleCam');
+      micBtn.textContent = state.video.micEnabled ? '🎤 開' : '🔇 關';
+      micBtn.classList.toggle('muted', !state.video.micEnabled);
+      camBtn.textContent = state.video.camEnabled ? '📷 開' : '🚫 關';
+      camBtn.classList.toggle('muted', !state.video.camEnabled);
+    }
+
+    function renderLocalVideoTile(stream) {
+      const grid = document.getElementById('videoGrid');
+      let tile = document.getElementById('vtile_local');
+      if (!tile) {
+        tile = document.createElement('div');
+        tile.id = 'vtile_local';
+        tile.className = 'video-tile local';
+        const vid = document.createElement('video');
+        vid.autoplay = true;
+        vid.playsInline = true;
+        vid.muted = true;
+        const lbl = document.createElement('div');
+        lbl.className = 'video-label';
+        tile.appendChild(vid);
+        tile.appendChild(lbl);
+        grid.prepend(tile);
+      }
+      tile.querySelector('video').srcObject = stream;
+      tile.querySelector('.video-label').textContent = `${state.sync.userName} (我)`;
+    }
+
+    function renderRemoteVideoTile(peerId, peerName, stream) {
+      const grid = document.getElementById('videoGrid');
+      let tile = document.getElementById('vtile_' + peerId);
+      if (!tile) {
+        tile = document.createElement('div');
+        tile.id = 'vtile_' + peerId;
+        tile.className = 'video-tile';
+        const vid = document.createElement('video');
+        vid.autoplay = true;
+        vid.playsInline = true;
+        const lbl = document.createElement('div');
+        lbl.className = 'video-label';
+        tile.appendChild(vid);
+        tile.appendChild(lbl);
+        grid.appendChild(tile);
+      }
+      tile.querySelector('video').srcObject = stream;
+      tile.querySelector('.video-label').textContent = peerName || '遠端工班';
+      updateVideoCount();
+    }
+
+    function closePeerConnection(peerId) {
+      const pc = state.video.peerConnections.get(peerId);
+      if (pc) {
+        try { pc.close(); } catch (e) {}
+        state.video.peerConnections.delete(peerId);
+      }
+      const tile = document.getElementById('vtile_' + peerId);
+      if (tile) tile.remove();
+      updateVideoCount();
+    }
+
+    function updateVideoCount() {
+      const count = document.getElementById('videoGrid').children.length;
+      document.getElementById('videoCountLabel').textContent = String(count);
+    }
+
+    function createPeerConnection(peerId, peerName) {
+      if (state.video.peerConnections.has(peerId)) {
+        return state.video.peerConnections.get(peerId);
+      }
+      const pc = new RTCPeerConnection(RTC_CONFIG);
+      state.video.peerConnections.set(peerId, pc);
+
+      if (state.video.localStream) {
+        state.video.localStream.getTracks().forEach(track => {
+          pc.addTrack(track, state.video.localStream);
+        });
+      }
+
+      pc.ontrack = (event) => {
+        if (event.streams && event.streams[0]) {
+          renderRemoteVideoTile(peerId, peerName, event.streams[0]);
+          if (!state.video.active) {
+            document.getElementById('videoDock').classList.add('active');
+          }
+        }
+      };
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          sendSyncPayload({
+            type: 'rtc_signal',
+            targetId: peerId,
+            signal: { candidate: event.candidate }
+          });
+        }
+      };
+
+      return pc;
+    }
+
+    async function initiateWebRtcOffer(peerId) {
+      const peerInfo = state.sync.peers.get(peerId);
+      const pc = createPeerConnection(peerId, peerInfo?.name || '遠端工班');
+      try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        sendSyncPayload({
+          type: 'rtc_signal',
+          targetId: peerId,
+          signal: { sdp: pc.localDescription }
+        });
+      } catch (e) {}
+    }
+
+    async function handleWebRtcSignal(senderId, senderName, signal) {
+      if (!signal) return;
+      const pc = createPeerConnection(senderId, senderName);
+      try {
+        if (signal.sdp) {
+          await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+          if (signal.sdp.type === 'offer') {
+            if (!state.video.localStream && navigator.mediaDevices?.getUserMedia) {
+              try {
+                const s = await navigator.mediaDevices.getUserMedia({
+                  video: { facingMode: state.video.facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+                  audio: true
+                });
+                state.video.localStream = s;
+                state.video.active = true;
+                document.getElementById('videoDock').classList.add('active');
+                document.getElementById('btnToggleVideo').classList.add('btn-call-active');
+                document.getElementById('videoBtnLabel').textContent = '視訊中';
+                renderLocalVideoTile(s);
+                s.getTracks().forEach(t => pc.addTrack(t, s));
+              } catch (e) {}
+            }
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            sendSyncPayload({
+              type: 'rtc_signal',
+              targetId: senderId,
+              signal: { sdp: pc.localDescription }
+            });
+          }
+        } else if (signal.candidate) {
+          await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+        }
+      } catch (e) {}
+    }
+
+    init();
+  </script>
+</body>
+</html>
